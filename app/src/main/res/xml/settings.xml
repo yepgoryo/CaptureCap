@@ -71,6 +71,19 @@
             android:inputType="number"
             android:defaultValue="1" />
 
+        <SwitchPreferenceCompat
+            android:key="forcedresolution"
+            android:summary="@string/forced_resolution_option_description"
+            android:title="@string/forced_resolution_option"
+            android:defaultValue="false" />
+
+        <com.yepgoryo.CaptureCap.ParameterDialog
+            android:key="forcedresolutionsize"
+            android:dependency="forcedresolution"
+            android:summary="@string/forced_resolution_size_option_description"
+            android:title="@string/forced_resolution_size_option"
+            android:dialogLayout="@layout/dialog_forced_resolution" />
+
         <com.yepgoryo.CaptureCap.ResolutionList
             android:key="resolutionvalue"
             android:summary="@string/resolution_option_description"

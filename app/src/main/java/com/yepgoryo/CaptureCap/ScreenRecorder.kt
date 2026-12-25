@@ -1410,6 +1410,13 @@ class ScreenRecorder : Service() {
             var width: Int
             var height: Int
 
+            val forcedResolution = this.appSettings!!.getBooleanProperty(GlobalProperties.PropertiesBoolean.FORCED_RESOLUTION, false)
+
+            if (forcedResolution) {
+                this.screenWidthNormal = this.appSettings!!.getIntProperty(GlobalProperties.PropertiesInt.FORCED_RESOLUTION_WIDTH, 1920)
+                this.screenHeightNormal = this.appSettings!!.getIntProperty(GlobalProperties.PropertiesInt.FORCED_RESOLUTION_HEIGHT, 1080)
+            }
+
             if (useRotateHardwareSensor) {
                 if (this.lastRotation == Surface.ROTATION_270 || this.lastRotation == Surface.ROTATION_90) {
                     width = this.screenHeightNormal
@@ -1437,7 +1444,7 @@ class ScreenRecorder : Service() {
             val resolution: GlobalProperties.ResolutionProperty = this.appSettings!!.getResolution()
             var scaleRatio: Float
 
-            if (resolution == GlobalProperties.ResolutionProperty.NATIVE) {
+            if (resolution == GlobalProperties.ResolutionProperty.NATIVE || forcedResolution) {
                 scaleRatio = 1.0f
             } else {
                 val screenHeight: Int = if (height > width) {

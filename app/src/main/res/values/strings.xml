@@ -52,6 +52,12 @@
     <string name="audio_source_media">Media audio source</string>
     <string name="audio_source_game">Game audio source</string>
     <string name="audio_source_unknown">Unknown audio source</string>
+    <string name="forced_resolution_option">Force resolution</string>
+    <string name="forced_resolution_option_description">Enable forcing custom screen resolution (may crash)</string>
+    <string name="forced_resolution_size_option">Forced resolution size</string>
+    <string name="forced_resolution_size_option_description">Set forced resolution size</string>
+    <string name="forced_resolution_size_width">Width</string>
+    <string name="forced_resolution_size_height">Height</string>
     <string name="resolution_option">Choose custom video resolution</string>
     <string name="resolution_option_description">Set custom video resolution</string>
     <string name="resolution_option_auto">Native</string>

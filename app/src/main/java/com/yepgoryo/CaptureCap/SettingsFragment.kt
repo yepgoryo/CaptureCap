@@ -120,6 +120,13 @@ class SettingsFragment : PreferenceFragmentCompat() {
             audioVolumeDialogFragmentNewInstance.show(requireFragmentManager(), null)
             return
         }
+        if (preference.key.contentEquals("forcedresolutionsize")) {
+            val forcedResolutionSizeDialogFragmentNewInstance: ForcedResolutionSizeDialogFragment = ForcedResolutionSizeDialogFragment.newInstance(preference.key)
+            forcedResolutionSizeDialogFragmentNewInstance.setTargetFragment(this, 0)
+            forcedResolutionSizeDialogFragmentNewInstance.setKeyName("forcedresolutionsize")
+            forcedResolutionSizeDialogFragmentNewInstance.show(requireFragmentManager(), null)
+            return
+        }
         super.onDisplayPreferenceDialog(preference)
     }
 }
