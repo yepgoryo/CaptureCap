@@ -103,7 +103,11 @@ class ScreenRecorder : Service() {
     private var intentFlag: Int = 0
     private var orientationOnStart: Int = 0
     private var recordFile: File? = null
+    private var recordingFileName: String? = null
+    private var recordingFileExtension: String? = null
+    private var recordFileFolderPath: String? = null
     private var recordFileFullPath: Uri? = null
+    private var nextRecordingFile: File? = null
     private var recordFileMime: String = ""
     private var recordFilePath: Uri? = null
     private var recordFilePathParent: Uri? = null
@@ -150,6 +154,7 @@ class ScreenRecorder : Service() {
     private var ignoreRotate: Boolean = false
     private var useRotateHardwareSensor: Boolean = false
     private var lastRotation: Int = Surface.ROTATION_0
+    private var fileNextCount: Int = 0
     private var forcingOrientationAllowed: Boolean = false
     private var dontNotifyOnFinish: Boolean = false
     private var dontNotifyOnRotate: Boolean = false
@@ -1245,14 +1250,14 @@ class ScreenRecorder : Service() {
         this.recordPlayback = this.appSettings!!.getBooleanProperty(GlobalProperties.PropertiesBoolean.CHECK_SOUND_PLAYBACK, false)
 
         val recordingDate: String = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Calendar.getInstance().getTime())
-        var recordingFileName: String = "ScreenRecording_$recordingDate"
+        recordingFileName = "ScreenRecording_$recordingDate"
 
         var folderPath: String = this.appSettings!!.getStringProperty(GlobalProperties.PropertiesString.FOLDER_PATH, "")
         if (this.recordOnlyAudio) {
             folderPath = this.appSettings!!.getStringProperty(GlobalProperties.PropertiesString.FOLDER_AUDIO_PATH, "")
         }
 
-        var fileExtension: String = ".mp4"
+        recordingFileExtension = ".mp4"
         var fileMimeType: String = "video/mp4"
         if (this.recordOnlyAudio) {
             recordingFileName = "AudioRecording_$recordingDate"
@@ -1260,32 +1265,38 @@ class ScreenRecorder : Service() {
                 when (audioFormat) {
                     MediaFormat.MIMETYPE_AUDIO_AAC -> {
                         fileMimeType = "audio/mp4"
-                        fileExtension = ".m4a"
+                        recordingFileExtension = ".m4a"
                     }
                     else -> {}
                 }
             } else {
                 fileMimeType = "audio/mp4"
-                fileExtension = ".m4a"
+                recordingFileExtension = ".m4a"
             }
         } else {
             fileMimeType = "video/mp4"
-            fileExtension = ".mp4"
+            recordingFileExtension = ".mp4"
         }
 
         var fullFilePath: Uri?
         val documentPath: String = Regex("^content://[^/]*/tree/").replaceFirst(folderPath, "")
         val documentParentPath: Uri = Uri.parse("$folderPath/document/$documentPath")
+        this.fileNextCount = 0
+        this.nextRecordingFile = null
         if (!folderPath.matches(Regex("^content://com\\.android\\.externalstorage\\.documents/tree/.*"))) {
             fullFilePath = null
+            recordFileFolderPath = null
         } else if (documentPath.startsWith("primary%3A")) {
-            fullFilePath = Uri.parse("/storage/emulated/0/" + Uri.decode(documentPath.replaceFirst("primary%3A", "")) + "/" + recordingFileName + fileExtension)
+            recordFileFolderPath = "/storage/emulated/0/" + Uri.decode(documentPath.replaceFirst("primary%3A", "")) + "/"
+            fullFilePath = Uri.parse("/storage/emulated/0/" + Uri.decode(documentPath.replaceFirst("primary%3A", "")) + "/" + recordingFileName + recordingFileExtension)
         } else {
-            val storageFilePath: Uri = Uri.parse("/storage/" + Uri.decode(documentPath.replaceFirst("%3A", "/")) + "/" + recordingFileName + fileExtension)
+            recordFileFolderPath = "/storage/" + Uri.decode(documentPath.replaceFirst("%3A", "/")) + "/"
+            val storageFilePath: Uri = Uri.parse("/storage/" + Uri.decode(documentPath.replaceFirst("%3A", "/")) + "/" + recordingFileName + recordingFileExtension)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q || File(storageFilePath.toString()).isDirectory()) {
                 fullFilePath = storageFilePath
             } else {
-                fullFilePath = Uri.parse("/storage/sdcard" + Uri.decode(Regex(".*\\%3A").replaceFirst(documentPath, "/")) + "/" + recordingFileName + fileExtension)
+                recordFileFolderPath = "/storage/sdcard" + Uri.decode(Regex(".*\\%3A").replaceFirst(documentPath, "/")) + "/"
+                fullFilePath = Uri.parse("/storage/sdcard" + Uri.decode(Regex(".*\\%3A").replaceFirst(documentPath, "/")) + "/" + recordingFileName + recordingFileExtension)
             }
         }
 
@@ -1299,15 +1310,15 @@ class ScreenRecorder : Service() {
                         contentResolver,
                         documentParentPath,
                         fileMimeType,
-                        recordingFileName
+                        recordingFileName!!
                     )
                     if (!fullFilePathCreateDocument.toString()
-                            .endsWith(fileExtension) && this.recordOnlyAudio) {
+                            .endsWith(recordingFileExtension!!) && this.recordOnlyAudio) {
                         try {
                             fullFilePathRenameDocument = DocumentsContract.renameDocument(
                                 contentResolver,
                                 fullFilePathCreateDocument!!,
-                                "$recordingFileName$fileExtension"
+                                "${recordingFileName!!}${recordingFileExtension!!}"
                             )
                         } catch (exc: Exception) {
                             logger.logError(exc)
@@ -1315,7 +1326,7 @@ class ScreenRecorder : Service() {
                         }
                         if (fullFilePathRenameDocument == null) {
                             fullFilePathRenameDocument =
-                                Uri.parse("$fullFilePathCreateDocument$fileExtension")
+                                Uri.parse("$fullFilePathCreateDocument${recordingFileExtension!!}")
                         }
                         fullFilePathCreateDocument = fullFilePathRenameDocument
                     }
@@ -1577,6 +1588,19 @@ class ScreenRecorder : Service() {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
                 val mediaRecorder = MediaRecorder()
                 this.recordingMediaRecorder = mediaRecorder
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    mediaRecorder.setMaxFileSize(3_700_000_000) // ~3.7GB
+                    mediaRecorder.setOnInfoListener { mediaRecorder, what, extra ->
+                        if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_APPROACHING) {
+                            val recordNextFullPath = Uri.parse(this.recordFileFolderPath + this.recordingFileName + "_" + (this.fileNextCount + 2).toString() + this.recordingFileExtension)
+                            nextRecordingFile = File(recordNextFullPath.toString())
+                            nextRecordingFile!!.createNewFile()
+                            mediaRecorder.setNextOutputFile(nextRecordingFile)
+                            this.fileNextCount += 1
+                        }
+                    }
+                }
                 mediaRecorder.setOnErrorListener { mediaRecorder, what, extra ->
                     this@ScreenRecorder.recordingError()
                 }
@@ -2100,6 +2124,11 @@ class ScreenRecorder : Service() {
                 this.recorderPlayback = null
             }
         }
+        if (nextRecordingFile != null) {
+            if (nextRecordingFile!!.length() == 0L) {
+                nextRecordingFile!!.delete()
+            }
+        }
         this.finishedFile = this.recordFile
         this.finishedFileDocument = this.recordFilePath
         this.finishedFullFileDocument = this.recordFileFullPath
@@ -2293,6 +2322,15 @@ class ScreenRecorder : Service() {
     fun screenRecordingDelete() {
         try {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                var nextFiles = fileNextCount
+                while (nextFiles > 0) {
+                    val recordNextFullPath = Uri.parse(this.recordFileFolderPath + this.recordingFileName + "_" + (nextFiles + 1).toString() + this.recordingFileExtension)
+                    val fileToDelete = File(recordNextFullPath.toString())
+                    if (fileToDelete.exists()) {
+                        fileToDelete.delete()
+                    }
+                    nextFiles -= 1
+                }
                 this.finishedFile!!.delete()
             } else {
                 DocumentsContract.deleteDocument(this.contentResolver, this.finishedFileDocument!!)
