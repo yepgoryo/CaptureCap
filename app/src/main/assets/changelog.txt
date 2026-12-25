@@ -1,3 +1,12 @@
+Version 3.9.9.3 code 49
+---
+ * Fixed file sharing button not working correctly.
+
+ * Fixed continuing recording after reaching max file size limit on Android 8 to 10.
+
+ * Added an option to force a display resolution.
+
+
 Version 3.9.9 code 48
 ---
  * Fixed regression with share and open buttons crashing.

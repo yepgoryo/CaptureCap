@@ -1,0 +1,5 @@
+ * Fixed file sharing button not working correctly.
+
+ * Fixed continuing recording after reaching max file size limit on Android 8 to 10.
+
+ * Added an option to force a display resolution.
