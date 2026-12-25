@@ -151,6 +151,7 @@ class ScreenRecorder : Service() {
     private var recordOnlyAudio: Boolean = false
     private var isActive: Boolean = false
     private var isRestarting: Boolean = false
+    private var isRestartingNewFile: Boolean = false
     private var ignoreRotate: Boolean = false
     private var useRotateHardwareSensor: Boolean = false
     private var lastRotation: Int = Surface.ROTATION_0
@@ -651,6 +652,18 @@ class ScreenRecorder : Service() {
 
                 screenRecordingStop()
                 stopSelf()
+            }
+        }
+
+        fun onRestart() {
+            if (!isRestartingNewFile && isActive) {
+                isRestartingNewFile = true
+
+                isActive = false
+                isRestarting = true
+
+                screenRecordingStop()
+                screenRecordingStart()
             }
         }
     }
@@ -1157,7 +1170,7 @@ class ScreenRecorder : Service() {
     }
 
     private fun startFloatingControls() {
-        if (this.showFloatingControls && !isRestarting) {
+        if (this.showFloatingControls && (!isRestarting || isRestartingNewFile)) {
             val floatingControlsIntent = Intent(this, FloatingControls::class.java)
             floatingControlsIntent.setAction(FloatingControls.ACTION_RECORD_PANEL)
             startService(floatingControlsIntent)
@@ -1403,7 +1416,7 @@ class ScreenRecorder : Service() {
                 }
             }
 
-            if (this.showFloatingControls && isRestarting) {
+            if (this.showFloatingControls && (isRestarting && !isRestartingNewFile)) {
                 this.panelBinder?.setResume(this.timeStart)
             }
 
@@ -1505,6 +1518,7 @@ class ScreenRecorder : Service() {
             }
 
             isRestarting = false
+            isRestartingNewFile = false
 
             var refreshRate: Int = this.display!!.refreshRate.toInt()
             val customQuality: Boolean = this.appSettings!!.getBooleanProperty(
@@ -1927,7 +1941,7 @@ class ScreenRecorder : Service() {
 
     fun startOnPanel() {
         this.showFloatingControls = this.appSettings!!.getBooleanProperty(GlobalProperties.PropertiesBoolean.FLOATING_CONTROLS, false) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && Settings.canDrawOverlays(this)
-        if (this.showFloatingControls && !isRestarting) {
+        if (this.showFloatingControls && (!isRestarting || isRestartingNewFile)) {
             val floatingControlsIntent = Intent(this, FloatingControls::class.java)
             floatingControlsIntent.setAction(FloatingControls.ACTION_PRERECORD_PANEL)
             startService(floatingControlsIntent)
@@ -2094,7 +2108,7 @@ class ScreenRecorder : Service() {
                 this.activityBinder!!.recordingStop(true)
             }
         }
-        if (this.panelBinder != null && this.showFloatingControls && !isRestarting) {
+        if (this.panelBinder != null && this.showFloatingControls && (!isRestarting || isRestartingNewFile)) {
             this.panelBinder?.setStop()
         }
 

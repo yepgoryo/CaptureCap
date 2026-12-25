@@ -17,6 +17,7 @@ import android.util.Log
 import android.view.Surface
 import android.widget.Toast
 import androidx.annotation.RequiresApi
+import java.io.FileInputStream
 import java.io.FileDescriptor
 import java.nio.ByteBuffer
 import java.util.ArrayList
@@ -487,6 +488,23 @@ class PlaybackRecorder(
         }
     }
 
+    fun fileSizeLimitReached(): Boolean {
+        if (fileDescriptor != null) {
+            val inStream = FileInputStream(fileDescriptor)
+            val fileSize = inStream.channel.size()
+            inStream.close()
+            if (fileSize >= 3_700_000_000) { // ~3.7GB
+                return true
+            } else {
+                return false
+            }
+        } else {
+            return false
+        }
+    }
+
+    private var fileSizeLimitCheckerTimeout = 0L
+
     fun muxVideo(index: Int, bufferInfo: MediaCodec.BufferInfo) {
         if (this.mIsRunning.get()) {
             if (!this.mMuxerStarted || (!enableStream && this.mVideoTrackIndex == INVALID_INDEX) || (enableStream && this.sVideoTrackIndex == INVALID_INDEX)) {
@@ -494,6 +512,15 @@ class PlaybackRecorder(
                 this.mPendingVideoEncoderBufferInfos.add(bufferInfo)
             } else {
                 if (!this.mIsPaused.get()) {
+                    if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
+                        fileSizeLimitCheckerTimeout += 1L
+                        if (fileSizeLimitCheckerTimeout >= 100L) {
+                            fileSizeLimitCheckerTimeout = 0L
+                            if (fileSizeLimitReached()) {
+                                recordingCallback?.onRestart()
+                            }
+                        }
+                    }
                     val outputBuffer: ByteBuffer = this.mVideoEncoder!!.getOutputBuffer(index)
                     val pstWithoutTimeout = bufferInfo.presentationTimeUs - lastTimeout
                     if (pstWithoutTimeout >= videoLastPstOffset) {
@@ -521,6 +548,15 @@ class PlaybackRecorder(
                 this.mPendingAudioEncoderBufferInfos.add(bufferInfo)
             } else {
                 if (!this.mIsPaused.get()) {
+                    if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
+                        fileSizeLimitCheckerTimeout += 1L
+                        if (fileSizeLimitCheckerTimeout >= 100L) {
+                            fileSizeLimitCheckerTimeout = 0L
+                            if (fileSizeLimitReached()) {
+                                recordingCallback?.onRestart()
+                            }
+                        }
+                    }
                     val outputBuffer: ByteBuffer = this.mAudioEncoder!!.getOutputBuffer(index)!!
                     val pstWithoutTimeout = bufferInfo.presentationTimeUs - lastTimeout
                     if (pstWithoutTimeout >= audioLastPstOffset) {
