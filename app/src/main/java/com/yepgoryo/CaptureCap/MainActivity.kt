@@ -163,16 +163,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
     private var requestFolderPermission: ActivityResultLauncher<Intent> = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        this@MainActivity.requestFolder(result.resultCode, result.data!!.data!!, false, false)
+        this@MainActivity.requestFolder(result.resultCode, result.data?.data, false, false)
     }
     private var requestAudioFolderPermission: ActivityResultLauncher<Intent> = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        this@MainActivity.requestFolder(result.resultCode, result.data!!.data!!, false, true)
+        this@MainActivity.requestFolder(result.resultCode, result.data?.data, false, true)
     }
     private var requestFolderPermissionAndProceed: ActivityResultLauncher<Intent> = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        this@MainActivity.requestFolder(result.resultCode, result.data!!.data!!, true, false)
+        this@MainActivity.requestFolder(result.resultCode, result.data?.data, true, false)
     }
     private var requestAudioFolderPermissionAndProceed: ActivityResultLauncher<Intent> = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        this@MainActivity.requestFolder(result.resultCode, result.data!!.data!!, true, true)
+        this@MainActivity.requestFolder(result.resultCode, result.data?.data, true, true)
     }
 
     private val shizukuPermissionListener = object : Shizuku.OnRequestPermissionResultListener {
@@ -1807,8 +1807,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    fun requestFolder(resultCode: Int, uri: Uri, toRecording: Boolean, isAudio: Boolean) {
-        if (resultCode == -1) {
+    fun requestFolder(resultCode: Int, uri: Uri?, toRecording: Boolean, isAudio: Boolean) {
+        if (resultCode == RESULT_OK && uri != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             }
